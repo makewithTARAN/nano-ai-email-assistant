@@ -1,0 +1,487 @@
+{
+  "name": "NANO - AI-Powered Email Assistant",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -16
+      ],
+      "id": "b1178a6a-b06d-40ae-a458-d55210a76e72",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an intelligent executive email assistant.\n\nAnalyze the following incoming email:\n\nFROM:\n{{ $json.From }}\n\nSUBJECT:\n{{ $json.Subject }}\nEMAIL CONTENT:\n{{$json.snippet}}\n\nYOUR TASKS:\n\n1. Read and understand the complete email.\n2. Generate a clear, concise summary of the email.\n3. Determine whether a reply is required.\n4. If a reply is required, draft a professional, polite, and context-aware email response.\n5. If no reply is required (such as newsletters, promotional emails, automated notifications, or spam), do not draft a reply.\n\nIMPORTANT RULES:\n\n- Never invent information or make commitments on behalf of the user.\n- Maintain a professional and friendly tone.\n- Answer the sender's actual questions whenever possible.\n- Keep the reply concise and relevant.\n- Do not reply to spam or marketing emails.\n\nOUTPUT REQUIREMENTS:\n\nReturn ONLY a valid JSON object in this exact format:\n\n{\n\"summary\": \"Short summary of the email,\",\n  \"needs_reply\": true,\n\"html_reply\": \"Professional email response here. </p>\"\n}\n\nIf no reply is needed, return:\n\n{\n\"summary\": \"Short summary of the email,\",\n  \"needs_reply\": false,\n  \"html_reply\": null\n}\n\nDo not include Markdown, code fences, or additional explanations.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        448,
+        -16
+      ],
+      "id": "90687125-b6d0-4068-b69d-ac3a0898f4ab",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        528,
+        224
+      ],
+      "id": "93844d44-4e07-4f8f-87fd-454977483d10",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "YOUR_GEMINI_CREDENTIAL_ID",
+          "name": "Google Gemini API account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 1,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        224,
+        -16
+      ],
+      "id": "c616ae8f-13b7-4d0c-9bbb-c1d79eb2ce02",
+      "name": "fetch messages",
+      "webhookId": "YOUR_GMAIL_WEBHOOK_ID_1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $json.output;\n\nconst data = typeof raw === 'string'\n  ? JSON.parse(raw)\n  : raw;\n\nreturn {\n  json: {\n    summary: data.summary,\n    needs_reply: data.needs_reply,\n    html_reply: data.html_reply\n  }\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        -16
+      ],
+      "id": "f733828c-31b1-41c9-84ce-0a3732ad687c",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "subject": "={{ $('fetch messages').item.json.Subject }}",
+        "emailType": "html",
+        "message": "={{ $json.html_reply }}",
+        "options": {
+          "threadId": "={{ $('fetch messages').item.json.threadId }}"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1248,
+        -16
+      ],
+      "id": "7f8ec5ae-eab8-4610-9649-faac5fd6ac7e",
+      "name": "Create a draft",
+      "webhookId": "YOUR_GMAIL_WEBHOOK_ID_2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1920,
+        80
+      ],
+      "id": "26bb0f51-88df-41d2-bac3-253161ce4204",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "message": "=🔔 New Email Alert!\n\n📄 Summary:{{ $('Code in JavaScript').item.json.summary }}\n✅ Reply Required: Yes\n\n✍️ Suggested Reply: {{ $('Code in JavaScript').item.json.html_reply }}\n\n📩 What next?\n• Review and edit the draft reply in your Gmail.\n• Or approve it by clicking the [Approve & Disapprove] buttons below.\n",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1472,
+        -16
+      ],
+      "id": "c5266a7a-afb3-4791-8dad-a5074e85b4ef",
+      "name": "Seek Approval on reply?",
+      "webhookId": "YOUR_TELEGRAM_WEBHOOK_ID_1",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "operation": "get",
+        "messageId": "={{ $('Create a draft').item.json.id }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        -112
+      ],
+      "id": "6df9b077-c89b-4918-9077-56bdc062e2a6",
+      "name": "Get original draft",
+      "webhookId": "YOUR_GMAIL_WEBHOOK_ID_3",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('fetch messages').item.json.From.match(/<(.+?)>/)[1] }}",
+        "subject": "={{ $json.headers.subject }}",
+        "message": "={{ $json.html }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2144,
+        -112
+      ],
+      "id": "cab3a5b7-ef80-4cb7-b9c5-83aff9b40efc",
+      "name": "send that message",
+      "webhookId": "YOUR_GMAIL_WEBHOOK_ID_4",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "draft",
+        "operation": "delete",
+        "messageId": "={{ $('Get original draft').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2368,
+        -112
+      ],
+      "id": "7f967c10-b652-4c26-a0b9-3dae0d440c53",
+      "name": "delete original draft",
+      "webhookId": "YOUR_GMAIL_WEBHOOK_ID_5",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6a65c043-59f9-491f-9da4-dcc7dadf0de2",
+              "leftValue": "={{ $json.data.approved }}",
+              "rightValue": false,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1696,
+        -16
+      ],
+      "id": "15a27775-f958-41e1-ae95-db7dd581a0c3",
+      "name": "If Approved"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9448169a-41f9-497a-b7b6-df0459f05532",
+              "leftValue": "={{ $json.needs_reply }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1024,
+        -16
+      ],
+      "id": "d2153bd3-5738-4784-935a-b076d4709e57",
+      "name": "If Reply Needed?"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -32,
+        -208
+      ],
+      "id": "3993bb22-9682-48c8-84a9-59f0cd387c1a",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=🔔 New Email Alert! \n📄 Summary: {{ $('Code in JavaScript').item.json.summary }}\n❌ Reply Required: No.\n🧘 You don’t need to take an action",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1232,
+        208
+      ],
+      "id": "f348ae4c-f3d6-4c0d-9f0d-80a23e26907c",
+      "name": "no reply needed text",
+      "webhookId": "YOUR_TELEGRAM_WEBHOOK_ID_2",
+      "credentials": {
+        "telegramApi": {
+          "id": "YOUR_TELEGRAM_CREDENTIAL_ID",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "fetch messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "fetch messages": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If Reply Needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a draft": {
+      "main": [
+        [
+          {
+            "node": "Seek Approval on reply?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Seek Approval on reply?": {
+      "main": [
+        [
+          {
+            "node": "If Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get original draft": {
+      "main": [
+        [
+          {
+            "node": "send that message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "send that message": {
+      "main": [
+        [
+          {
+            "node": "delete original draft",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Approved": {
+      "main": [
+        [
+          {
+            "node": "Get original draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If Reply Needed?": {
+      "main": [
+        [
+          {
+            "node": "Create a draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "no reply needed text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "fetch messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "15097bc1-b71d-4a21-9a00-2579b62cdcba",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [],
+  "id": "nano-ai-email-assistant",
+  "tags": []
+}
