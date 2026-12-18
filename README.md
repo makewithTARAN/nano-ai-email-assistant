@@ -2,8 +2,6 @@
 
 A lightweight, 15-node **n8n** workflow powered by **Google Gemini** that scans your Gmail inbox every morning at 8:00 AM, summarizes incoming messages, filters out noise, drafts polite HTML replies, and asks for your **one-tap approval on Telegram** before sending.
 
-![NANO AI Email Assistant Workflow](assets/workflow-overview.png)
-
 ---
 
 ## Key Features
